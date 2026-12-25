@@ -1,0 +1,8 @@
+*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/technical_report.pdf
+!/reproduce.py
+!/code/
+!/code/*.py
