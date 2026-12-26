@@ -2,6 +2,20 @@
 
 AIGCTrustDetect at COLING 2027 · Shared Task 1 · Phase 2
 
+## Phase 2 release index
+
+Select the version matching your technical report for its setup and reproduction instructions. Each link opens the exact revision for that release.
+
+| Version | Source and instructions | Technical report | Final stage |
+|---|---|---|---|
+| V5 | [`phase2-v5`](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/tree/44ec88f3126f4a411d9f7a14e98d312de9d8f95a) | [V5 PDF](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/blob/44ec88f3126f4a411d9f7a14e98d312de9d8f95a/technical_report.pdf) | `python reproduce.py merge-v5` |
+| V4 | [`phase2-v4`](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/tree/8849d86c0862aea4d46336ce12ab090b07b2a172) | [V4 PDF](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/blob/8849d86c0862aea4d46336ce12ab090b07b2a172/technical_report.pdf) | `python reproduce.py merge-v4` |
+| V3 Plus | [`phase2-v3`](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/tree/652df24246d0bfa5717725a43768ce9c5b7c73aa) | [V3 Plus PDF](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/blob/652df24246d0bfa5717725a43768ce9c5b7c73aa/technical_report.pdf) | `python reproduce.py merge-plus` |
+| V2 | [`7fc8564`](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/tree/7fc85644855c4eb94d54e4c802f3f78a5b4853d3) | [V2 PDF](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/blob/7fc85644855c4eb94d54e4c802f3f78a5b4853d3/technical_report.pdf) | `python reproduce.py merge` |
+| V1 | [`c8c8b6a`](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/tree/c8c8b6ab4d8df8c60825dd4faf10358a0b21fdad) | [V1 PDF](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/blob/c8c8b6ab4d8df8c60825dd4faf10358a0b21fdad/technical_report.pdf) | `python reproduce.py predict` |
+
+## V2 on the main branch
+
 [Task and rules](https://nlp2ct.github.io/COLING-2027-Workshop-AIGCTrustDetect/shared-tasks/track1) · [Technical report](technical_report.pdf) · [Decision code](code/fusion_v2.py) · [Training evidence](code/audit_rules.py)
 
 The system assigns one of three labels to each document. Label 0 means human-written, 1 means LLM-generated and 2 means human-written then refined by an LLM. We combine five mmBERT-base checkpoints and five XLM-RoBERTa-large checkpoints.
