@@ -1,35 +1,32 @@
-# Multilingual text detection with selective overrides
+# V3 Plus · Multilingual text detection with selective review
 
-AIGCTrustDetect at COLING 2027 · Shared Task 1 · Phase 2
+AIGCTrustDetect at COLING 2027 · Shared Task 1 · Phase 2 · branch `phase2-v3`
 
-[Task and rules](https://nlp2ct.github.io/COLING-2027-Workshop-AIGCTrustDetect/shared-tasks/track1) · [Technical report](technical_report.pdf) · [Decision code](code/fusion_v2.py) · [Training evidence](code/audit_rules.py)
+[Technical report](technical_report.pdf) · [Task rules](https://nlp2ct.github.io/COLING-2027-Workshop-AIGCTrustDetect/shared-tasks/track1#rules) · [V2 release](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/tree/7fc85644855c4eb94d54e4c802f3f78a5b4853d3) · [V1 release](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/tree/c8c8b6ab4d8df8c60825dd4faf10358a0b21fdad)
 
-The system assigns one of three labels to each document. Label 0 means human-written, 1 means LLM-generated and 2 means human-written then refined by an LLM. We combine five mmBERT-base checkpoints and five XLM-RoBERTa-large checkpoints.
+This branch reproduces V3 Plus. The earlier V2 submission has a separate report under [v2](v2/technical_report.pdf). No official examples, prediction files or encoder checkpoints are distributed. All decision parameters are frozen before inference. Labels 0, 1 and 2 denote human writing, LLM generation and LLM refinement of human writing.
 
-| Release | Decision rule | Report and code |
-|---|---|---|
-| V2 | Language-dependent fusion with restricted overrides | [PDF](technical_report.pdf) · [Run](reproduce.py) |
-| V1 | Equal arithmetic mean | [Original PDF](v1/technical_report.pdf) · [Original code and instructions](https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1/tree/c8c8b6ab4d8df8c60825dd4faf10358a0b21fdad) |
-
-Expected SHA-256 digests of `prediction.json` from the original family scores
-
-```text
-V2  ebead91f6e373c6bb3e455b12a8f70513c8778925236e11cb7437c4889185a8a
-V1  e71a7f872857e78348c0b3075d06ceb03194ea89d118d5135fb6d4a6812090b7
+```bash
+git clone -b phase2-v3 https://github.com/Sonderfairy/AIGCTrustDetect-2027-Task1.git
+cd AIGCTrustDetect-2027-Task1
 ```
 
-For the exact V1 workflow, check out commit `c8c8b6ab4d8df8c60825dd4faf10358a0b21fdad`. The two releases share the encoder runs. The current instructions reproduce V2. This repository contains no competition data, predictions or trained weights.
+## Output selection
 
-## Decision rule
+| Stage | Output | Method |
+|---|---|---|
+| `predict` or `merge` | `outputs/prediction.json` | Window review with V2 fallback |
+| **`merge-plus`** | **`outputs/plus/prediction.json`** | **Window review and transfer review** |
 
-1. Each family averages softmax probabilities over its five runs and the windows of this document. It exports three probabilities rounded to six decimals. Take the argmax of the equal arithmetic mean as the baseline. Preserve agreement. Break exact ties by the smaller class index.
-2. Detect the language of the first 800 characters after basic normalization with Lingua restricted to Arabic, Chinese, English, French, German, Portuguese, Russian and Spanish. The encoders receive the separate clean view. IDs only align rows. No group voting, test statistics, retrieval or model adaptation enters prediction.
-3. For Arabic, Chinese, English, French, German or Portuguese, propose the argmax of 0.75 times mmBERT plus 0.25 times XLM-R. Accept a change only for 1 to 2 or 2 to 0. Otherwise retain the baseline. Apply the rule once.
-4. For Russian, Spanish or unrecognized input, select the largest class-wise product of the two probabilities after flooring each at 0.0000005. This gives the same label as the equal geometric mean. The covered-language permissions do not apply here.
+Run **merge-plus** for the V3 Plus archive. It reads the family scores directly. The previous stage's labels are never inputs. The expected SHA-256 for the V3 Plus file from the original family scores is
 
-## Reproduction
+```text
+e9af714cf2797cea461608133245a821457265e1187e76c4b2fc652d01c234c6
+```
 
-Use Linux, Python 3.11 and an NVIDIA GPU with BF16 support for training and encoder inference. The original runs used an A800 and CUDA 12.8. Start from a clean checkout and use a fresh output tree. Run commands from the repository root.
+## Reproduction from the official data
+
+Use Linux, Python 3.11 and a BF16-capable GPU. Original encoder training used an NVIDIA A800 with CUDA 12.8. Commands assume a fresh output directory and the repository root.
 
 ```bash
 python3.11 -m venv .venv
@@ -38,62 +35,67 @@ python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl
 python -m pip install -r requirements.txt
 mkdir -p data/raw
 python code/test_fusion_v2.py
+python code/test_review.py
 ```
 
-Save the unmodified [training file](https://github.com/NLP2CT/COLING-2027-Workshop-AIGCTrustDetect/releases/tag/task1-training-v1) and [Phase 2 file](https://github.com/NLP2CT/COLING-2027-Workshop-AIGCTrustDetect/releases/tag/task1-phase2-v1) under the organizers' terms as `data/raw/train.json` and `data/raw/testp2.json`. The wrapper checks the release digests.
+Save the original [training data](https://github.com/NLP2CT/COLING-2027-Workshop-AIGCTrustDetect/releases/tag/task1-training-v1) as `data/raw/train.json` and the official [Phase 2 data](https://github.com/NLP2CT/COLING-2027-Workshop-AIGCTrustDetect/releases/tag/task1-phase2-v1) as `data/raw/testp2.json` under the organizers' terms.
 
 ```bash
 python reproduce.py prepare
 python reproduce.py fetch
 python reproduce.py train
-python reproduce.py audit
 python reproduce.py predict
-sha256sum outputs/prediction.json
+python reproduce.py merge-plus
+sha256sum outputs/plus/prediction.json
 ```
 
-- `prepare` writes formatting statistics to `outputs/audit/audit_report.json`, creates `data/processed/flat.jsonl` and writes `splits/splits_v1.csv`. Expect 57,600 texts with 57,391 retained. The five stratified group folds use seed 42.
-- `fetch` downloads [mmBERT-base](https://huggingface.co/jhu-clsp/mmBERT-base) and [XLM-RoBERTa-large](https://huggingface.co/FacebookAI/xlm-roberta-large) and verifies the base weight digests. If upstream files change, use a matching revision and tokenizer.
-- `train` performs ten fine-tuning runs, three epochs each. Each folder `outputs/runs/<family>_clean_L512_f<fold>` contains the selected checkpoint under `best`, training settings, metrics and `val_predictions.jsonl`. Retraining may differ numerically due to GPU kernels or model and tokenizer versions.
-- `audit` evaluates the direction rules on training predictions alone and writes `outputs/audit/rules.json`. It never changes the frozen inference rules. See the audit protocol below.
-- `predict` requires five completed runs for each family. It uses their own tokenizers, writes the family JSONL files and runs the same merger as `merge`. The output is `outputs/prediction.json` in official ID order. With existing checkpoints, run this stage directly.
+The wrapper checks data and base model digests. It downloads [mmBERT-base](https://huggingface.co/jhu-clsp/mmBERT-base) and [XLM-RoBERTa-large](https://huggingface.co/FacebookAI/xlm-roberta-large). Use matching upstream revisions if weights or tokenizers change. Training produces ten fine-tuned checkpoints in `outputs/runs/<family>_clean_L512_f<fold>/best`. With those checkpoints available, start at predict. Fresh training may yield numerical differences due to random initialization, GPU kernels, tokenizers and model versions.
 
-### Replay with existing family scores
+## CPU replay with existing family outputs
 
-V2 was generated from the original five-fold family score files. We used Python 3.12 on CPU. Only the Python standard library and `lingua-language-detector==2.1.1` are needed for this CPU step. Use the official Phase 2 input at the path above plus the following files from the encoder stage.
+We ran the final merge on CPU with Python 3.12.7, Lingua 2.1.1 and zlib 1.3.1. Use the original test file and these outputs of predict, under `outputs/predictions/`.
 
-| File | Expected model_version |
-|---|---|
-| `outputs/predictions/mmbert-base/model_predictions_clean.jsonl` | `mmbert-base-5fold` |
-| `outputs/predictions/xlmr-large/model_predictions_clean.jsonl` | `xlmr-large-5fold` |
-
-Each JSONL row contains `id`, `probabilities` in label order, `predicted_label` and `model_version`. The merger rejects mismatched IDs, family versions and invalid probability triples. The legacy `make_submission.py` implements V1 arithmetic averaging only.
+- `mmbert-base/model_predictions_clean.jsonl` and `xlmr-large/model_predictions_clean.jsonl` contain three class probabilities in label order, the family decision, the official ID and the model version. The expected versions are `mmbert-base-5fold` and `xlmr-large-5fold`.
+- `mmbert-base/windows_clean.jsonl` and `mmbert-base/windows_basic.jsonl` contain the document and per-window probabilities and five-run details. Basic uses the same checkpoints with the version suffix `_basic-input`.
 
 ```bash
 python -m pip install lingua-language-detector==2.1.1
-python code/test_fusion_v2.py
-python reproduce.py merge
-sha256sum outputs/prediction.json
+python reproduce.py merge-plus
+sha256sum outputs/plus/prediction.json
 ```
 
-## Training-only audit
+## What can change a label
 
-The merger audit retains `keep=1` rows and excludes a pre-existing reserve of 1,920 groups. The script reconstructs the subset from sorted source group IDs using Python's seeded shuffle (2027) and the largest remaining quota among 80%, 10%, 10%. It excludes the last role and verifies a digest of the included groups. This filter applies to the merger analysis only. The underlying encoders were trained on their respective fold complements.
+1. [V2](code/fusion_v2.py) preserves agreement. On disagreement a single-document language tag selects the branch. For Arabic, Chinese, English, French, German and Portuguese, a proposal from 75% mmBERT and 25% XLM-R may replace an equal arithmetic baseline only from 1 to 2 or 2 to 0. Other tags use an equal geometric mean with a probability floor of 0.0000005. Exact ties select the lower index.
+2. [Window review](code/window_review.py) applies only to the six covered languages. Preserve V2 label 1 and agreements with both scores at least 0.90. A regularized binary calibration on the clean family scores and the two mmBERT views can revise 0 or 2 only if the absolute log odds exceed log(2). The basic view is correlated evidence from the same encoder.
+3. [Transfer review](code/transfer_review.py) applies only for Russian and Spanish. Require that the two family winners are exactly 0 and 2 in either order, with a V2 decision in that pair. Require both absolute log odds above log(2) and a [style contribution](code/style.py) with matching sign. Unknown language tags keep V2.
 
-For each held-out fold, count wins and losses for each proposed direction on the other four folds. A source group contributes at most one vote per direction, given by the sign of correct changes minus harmful changes. Ignore ties. Retain a direction when the upper binomial tail under equal odds is at most 0.05. This is an exploratory screen following prior comparisons. Each fold selected the same two directions. The audit reports both the re-estimated and frozen variants to expose any differences after retraining.
+Each branch uses a single document. IDs only join rows. There is no score normalization across test documents, group reconstruction or test-time fitting.
 
-| Training comparison | Texts | Equal mean | Uniform 75/25 | Language rule | V2 |
-|---|---:|---:|---:|---:|---:|
-| Pooled out-of-fold | 51,649 | 0.975349 | 0.976634 | 0.976653 | 0.976962 |
-| Arabic held out | 8,593 | 0.938120 | 0.920239 | 0.938655 | 0.938655 |
-| Portuguese held out | 8,624 | 0.960238 | 0.956618 | 0.960705 | 0.960822 |
+## Training evidence and parameter reconstruction
 
-All values are development Macro-F1. The same data informed design and epoch selection. The two held-out languages are proxies for distribution shift and do not measure Russian or Spanish accuracy. No blind test scores are reported.
-
-To reproduce the two language comparisons after the five-fold runs, use the following optional commands.
+After training, run these optional checks. Validation trains four extra models for the transfer audit. None of these stages edits deployed parameters.
 
 ```bash
+python reproduce.py audit
+python reproduce.py oof
+python reproduce.py audit-review
 python reproduce.py validate
 python reproduce.py audit-languages
+python reproduce.py audit-transfer
 ```
 
-These commands train four more models on language complements and write `outputs/audit/rules_languages.json`. The audit removes the held language from the covered set and excludes the target groups when screening permissions. The two language runs do not contribute checkpoints to Phase 2.
+- `prepare` produces `outputs/audit/audit_report.json` with training formatting statistics, the flattened training data and `splits/splits_v1.csv`. Five stratified group folds use seed 42. The filter retains 57,391 of 57,600 texts.
+- [V2 audit](code/audit_rules.py) writes `rules.json` and `rules_languages.json` under `outputs/audit/`. For each target fold, the other four folds supply one vote per source group and proposed direction. Ignore ties. Retain directions with a one-sided binomial tail of at most 0.05 under equal odds. The audit excludes an existing reserve of 1,920 groups from merger studies using a seeded shuffle (2027), largest remaining 80/10/10 quota and an included-group digest. This filter applies only to the merger analysis.
+- [V3 audit](code/audit_review.py) writes `review.json` and `review_transfer.json` in the same directory. It reconstructs standardization, coefficients, class metrics and correction counts using training records only. Compare the maximum differences with the embedded [window](code/calibration.json) and [transfer](code/transfer.json) parameters. The data used for the calculations are described in the report.
+- The window study uses one held-out checkpoint per family per document. Transfer checks use held-language models. Deployment uses five checkpoints per family. The studies are exploratory and their gains cannot be added together or interpreted as a Phase 2 score.
+
+| Development comparison | Documents | Baseline Macro-F1 | Candidate Macro-F1 |
+|---|---:|---:|---:|
+| Window review on folds 0 to 3, cross-fitted | 41,287 | 0.976601 | 0.978155 |
+| Window review on fold 4 after freezing | 10,362 | 0.978401 | 0.979662 |
+| Transfer review fitted on Portuguese, evaluated on Arabic | 8,593 | 0.938655 | 0.940345 |
+| Transfer review fitted on Arabic, evaluated on Portuguese | 8,624 | 0.960705 | 0.962687 |
+| Simulated fallback on four covered languages | 34,429 | 0.973486 | 0.973483 |
+
+The last line compares a geometric baseline with the transfer rule on German, English, French and Chinese. The encoders had seen those languages. The rule corrected 36 decisions and damaged 36. We have no labeled Russian or Spanish evaluation. On the Arabic and Portuguese studies only the transfer step was tested. Language mismatches keep V2.

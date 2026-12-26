@@ -81,21 +81,30 @@ def predict():
             if not (path/"metrics.json").is_file() or not (path/"best").is_dir():
                 raise FileNotFoundError(f"Missing completed fold: {path}")
         output = Path("outputs/predictions") / family
-        call("predict_windows", "--runs", *runs, "--input", TEST, "--views", "clean",
+        views = "clean,basic" if family == "mmbert-base" else "clean"
+        call("predict_windows", "--runs", *runs, "--input", TEST, "--views", views,
              "--model_version", family+"-5fold", "--out_dir", output)
     merge()
 
 
-def merge():
-    from fusion_v2 import FAMILIES, merge as merge_scores
+def merge(use_transfer=False):
+    from window_review import merge as merge_scores
     verify(TEST, TEST_SHA)
-    paths = [Path("outputs/predictions") / f / "model_predictions_clean.jsonl" for f in FAMILIES]
-    merge_scores(TEST, *paths, Path("outputs/prediction.json"))
+    target = "outputs/plus/prediction.json" if use_transfer else "outputs/prediction.json"
+    merge_scores(TEST, Path("outputs/predictions"), Path(target), use_transfer)
+
+
+def oof():
+    runs = [folder("mmbert-base", i) for i in range(5)]
+    call("predict_windows", "--runs", *runs, "--oof", "--views", "clean,basic",
+         "--model_version", "mmbert-base_clean_L512_oof5", "--out_dir", "outputs/oof_windows")
 
 
 if __name__ == "__main__":
     stages = {"prepare": prepare, "fetch": fetch, "train": train, "predict": predict,
               "merge": merge, "audit": lambda: call("audit_rules"),
+              "oof": oof, "audit-review": lambda: call("audit_review"),
+              "merge-plus": lambda: merge(True), "audit-transfer": lambda: call("audit_review","--transfer"),
               "validate": lambda: train(lolo=True),
               "audit-languages": lambda: call("audit_rules", "--languages")}
     parser = argparse.ArgumentParser(description=__doc__)

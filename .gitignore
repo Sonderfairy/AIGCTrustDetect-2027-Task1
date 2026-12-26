@@ -8,3 +8,7 @@
 !/code/*.py
 !/v1/
 !/v1/technical_report.pdf
+!/v2/
+!/v2/technical_report.pdf
+!/code/calibration.json
+!/code/transfer.json
