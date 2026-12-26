@@ -41,6 +41,7 @@ def set_windows(data, index):
     for d in data:
         k = d["key"]
         b,bw = basic[k]
+        d["basic"] = b
         d["h"] = features(d["m"], d["x"], b, clean[k][1], bw)
 
 

@@ -104,6 +104,7 @@ if __name__ == "__main__":
     stages = {"prepare": prepare, "fetch": fetch, "train": train, "predict": predict,
               "merge": merge, "audit": lambda: call("audit_rules"),
               "oof": oof, "audit-review": lambda: call("audit_review"),
+              "audit-v4": lambda: call("audit_v4"), "merge-v4": lambda: call("merge_v4"),
               "merge-plus": lambda: merge(True), "audit-transfer": lambda: call("audit_review","--transfer"),
               "validate": lambda: train(lolo=True),
               "audit-languages": lambda: call("audit_rules", "--languages")}
