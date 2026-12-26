@@ -14,7 +14,7 @@ def parameters():
     return json.loads(raw, object_pairs_hook=unique)
 
 
-def merge(test, folder, target):
+def merge(test, folder, target, predict=predict_one, version="V4"):
     model = parameters()
     records = json.loads(test.read_bytes(), object_pairs_hook=unique)
     require(type(records) is list and len(records) and all(
@@ -31,12 +31,12 @@ def merge(test, folder, target):
     for k, text in texts.items():
         require(m[k] == clean[k][0], "Clean score mismatch")
         b, windows = basic[k]
-        _, label = predict_one(m[k], x[k], b, clean[k][1], windows, identify(text), text, model)
+        _, label = predict(m[k], x[k], b, clean[k][1], windows, identify(text), text, model)
         rows.append({"id": k, "label": label})
     payload = json.dumps(rows, ensure_ascii=False).encode("utf-8")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(payload)
-    print("V4", len(rows), sha256(payload).hexdigest())
+    print(version, len(rows), sha256(payload).hexdigest())
 
 
 if __name__ == "__main__":

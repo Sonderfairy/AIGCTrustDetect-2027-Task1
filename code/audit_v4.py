@@ -20,13 +20,12 @@ def summarize(rows):
     return result
 
 
-def run():
-    index, allowed = load_index()
+def compute_v4(index, allowed, contrast=None, markers=None):
     records = load_data(index, allowed)
-    set_text_features(records)
+    set_text_features(records, markers)
     for row in records:
         row["transfer"] = row.pop("h")
-    set_windows(records, index)
+    set_windows(records, index, contrast)
     pair_rows = {}
     for r in records:
         r["pair"] = (odds12(r["m"]) + odds12(r["x"]) + odds12(r["basic"]) + r["transfer"][4:])
@@ -50,6 +49,11 @@ def run():
                   development=summarize([r for r in records if r["fold"] != 4]),
                   window_error=compare_params(window, FROZEN),
                   pair_error=compare_params(pair, dict(params=parameters())))
+    return records, report
+
+
+def run():
+    _, report = compute_v4(*load_index())
     path = Path("outputs/audit/review_v4.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf8")

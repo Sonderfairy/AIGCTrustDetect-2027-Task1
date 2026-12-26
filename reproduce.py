@@ -105,6 +105,9 @@ if __name__ == "__main__":
               "merge": merge, "audit": lambda: call("audit_rules"),
               "oof": oof, "audit-review": lambda: call("audit_review"),
               "audit-v4": lambda: call("audit_v4"), "merge-v4": lambda: call("merge_v4"),
+              "audit-v5": lambda: call("audit_v5"), "merge-v5": lambda: call("merge_v5"),
+              "audit-markers": lambda: call("audit_markers"),
+              "audit-v5-transfer": lambda: call("audit_v5", "--transfer"),
               "merge-plus": lambda: merge(True), "audit-transfer": lambda: call("audit_review","--transfer"),
               "validate": lambda: train(lolo=True),
               "audit-languages": lambda: call("audit_rules", "--languages")}

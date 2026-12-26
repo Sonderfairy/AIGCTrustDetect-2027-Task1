@@ -33,7 +33,7 @@ def load_data(index, allowed, held=None):
     return records
 
 
-def set_windows(data, index):
+def set_windows(data, index, contrast=None):
     version = "mmbert-base_clean_L512_oof5"
     files = Path("outputs/oof_windows")
     clean = read_windows(files/"windows_clean.jsonl","clean",version,index.keys(),index)
@@ -42,10 +42,13 @@ def set_windows(data, index):
         k = d["key"]
         b,bw = basic[k]
         d["basic"] = b
+        if contrast is not None:
+            require(d["m"] == clean[k][0], "Window and family scores disagree")
+            d["extra"] = contrast(clean[k][1]) + contrast(bw)
         d["h"] = features(d["m"], d["x"], b, clean[k][1], bw)
 
 
-def set_text_features(data):
+def set_text_features(data, markers=None):
     raw = Path("data/raw/train.json").read_bytes()
     require(sha256(raw).hexdigest()=="621a4648674b1674b5258fe1ec459aa7543291ed0150d6cb12051bcfefa5aa9b",
             "Unknown training data")
@@ -55,6 +58,8 @@ def set_text_features(data):
             k = make_id(row["group_id"], label)
             if k in index:
                 d = index[k]
+                if markers is not None:
+                    d["marked"] = any(markers(row[field]))
                 d["h"] = pair(d["m"])+pair(d["x"])+extract(row[field])
 
 
