@@ -6,11 +6,8 @@ from pathlib import Path
 import subprocess
 import sys
 
-CODE = Path(__file__).resolve().parent / "code"
-sys.path.insert(0, str(CODE))
 TRAIN = Path("data/raw/train.json")
 TEST = Path("data/raw/testp2.json")
-TEST_SHA = "755e97c91a1feaa4b8bd9215b3c35f1cef3f1e7ba2407e0b26e86c07250f1139"
 CONFIG = {
     "mmbert-base": ("jhu-clsp/mmBERT-base", "3e-5", "0.06", "pytorch_model.bin",
                     "8ea64ec1ea4eb8fca0fc14b69a2ae571de6bfbc25fd214bb932dd4aba6a3a04e"),
@@ -29,7 +26,7 @@ def verify(path, digest):
 
 
 def call(script, *args):
-    subprocess.run([sys.executable, str(CODE / (script + ".py")), *map(str, args)], check=True)
+    subprocess.run([sys.executable, "code/" + script + ".py", *map(str, args)], check=True)
 
 
 def folder(family, fold):
@@ -70,7 +67,8 @@ def train(lolo=False):
 
 
 def predict():
-    verify(TEST, TEST_SHA)
+    verify(TEST, "755e97c91a1feaa4b8bd9215b3c35f1cef3f1e7ba2407e0b26e86c07250f1139")
+    sources = []
     for family in CONFIG:
         runs = [folder(family, i) for i in range(5)]
         for fold, path in enumerate(runs):
@@ -83,21 +81,14 @@ def predict():
         output = Path("outputs/predictions") / family
         call("predict_windows", "--runs", *runs, "--input", TEST, "--views", "clean",
              "--model_version", family+"-5fold", "--out_dir", output)
-    merge()
-
-
-def merge():
-    from fusion_v2 import FAMILIES, merge as merge_scores
-    verify(TEST, TEST_SHA)
-    paths = [Path("outputs/predictions") / f / "model_predictions_clean.jsonl" for f in FAMILIES]
-    merge_scores(TEST, *paths, Path("outputs/prediction.json"))
+        sources.append(output / "model_predictions_clean.jsonl")
+    call("make_submission", "--test", TEST, "--preds", *sources, "--weights", "0.5,0.5",
+         "--out", "outputs/prediction.json")
 
 
 if __name__ == "__main__":
     stages = {"prepare": prepare, "fetch": fetch, "train": train, "predict": predict,
-              "merge": merge, "audit": lambda: call("audit_rules"),
-              "validate": lambda: train(lolo=True),
-              "audit-languages": lambda: call("audit_rules", "--languages")}
+              "validate": lambda: train(lolo=True)}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=stages)
     stages[parser.parse_args().stage]()
